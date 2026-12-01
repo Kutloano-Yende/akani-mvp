@@ -1,3 +1,5 @@
+import { formatFrom } from "./sender";
+
 export type EmailMessage = {
   to: string;
   subject: string;
@@ -6,6 +8,8 @@ export type EmailMessage = {
   // Omit for transactional emails (e.g. a booking confirmation).
   unsubscribeUrl?: string;
   replyTo?: string;
+  // Replaces the display name in EMAIL_FROM; the address stays the same.
+  fromName?: string;
   // Base64-encoded content.
   attachments?: { filename: string; content: string; contentType?: string }[];
 };
@@ -36,7 +40,7 @@ export async function sendEmail(message: EmailMessage): Promise<SendResult> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: process.env.EMAIL_FROM,
+        from: formatFrom(process.env.EMAIL_FROM!, message.fromName),
         to: [message.to],
         subject: message.subject,
         text: message.text,

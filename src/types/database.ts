@@ -632,9 +632,13 @@ export type Database = {
           body: string
           created_at: string
           created_by: string | null
+          footer_reason: string | null
           id: string
           include_permission_buttons: boolean
           name: string
+          reply_to: string | null
+          sender_name: string | null
+          sign_off: string | null
           subject: string
           updated_at: string
         }
@@ -642,9 +646,13 @@ export type Database = {
           body: string
           created_at?: string
           created_by?: string | null
+          footer_reason?: string | null
           id?: string
           include_permission_buttons?: boolean
           name: string
+          reply_to?: string | null
+          sender_name?: string | null
+          sign_off?: string | null
           subject: string
           updated_at?: string
         }
@@ -652,9 +660,13 @@ export type Database = {
           body?: string
           created_at?: string
           created_by?: string | null
+          footer_reason?: string | null
           id?: string
           include_permission_buttons?: boolean
           name?: string
+          reply_to?: string | null
+          sender_name?: string | null
+          sign_off?: string | null
           subject?: string
           updated_at?: string
         }

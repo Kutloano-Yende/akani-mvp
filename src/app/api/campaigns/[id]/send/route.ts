@@ -64,7 +64,7 @@ export async function POST(
 
   const { data: template } = await supabase
     .from("email_templates")
-    .select("subject, body, include_permission_buttons")
+    .select("*")
     .eq("id", campaign.template_id)
     .single();
   if (!template) {
@@ -116,13 +116,13 @@ export async function POST(
   const failed: { plan: Plan; error: string }[] = [];
 
   for (const plan of batch) {
-    const { subject, html, text, unsubscribeUrl } = buildCampaignEmail(
+    const email = buildCampaignEmail(
       template,
       { firstName: plan.firstName, companyName: plan.companyName, token: plan.row.unsubscribe_token },
       appUrl,
     );
 
-    const result = await sendEmail({ to: plan.to!, subject, text, html, unsubscribeUrl });
+    const result = await sendEmail({ to: plan.to!, ...email });
 
     if (!result.ok) {
       failed.push({ plan, error: result.error });

@@ -5,10 +5,28 @@ import type { Tables } from "@/types/database";
 
 type Template = Tables<"email_templates">;
 
+const emptyForm = {
+  name: "",
+  subject: "",
+  body: "",
+  includePermissionButtons: false,
+  otherSender: false,
+  senderName: "",
+  signOff: "",
+  footerReason: "",
+  replyTo: "",
+};
+
+// Null means the usual Akani email.
+function senderOf(form: typeof emptyForm) {
+  if (!form.otherSender) return null;
+  return { name: form.senderName, signOff: form.signOff, footerReason: form.footerReason, replyTo: form.replyTo };
+}
+
 export function TemplateManager({ initialTemplates }: { initialTemplates: Template[] }) {
   const [templates, setTemplates] = useState(initialTemplates);
   const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState({ name: "", subject: "", body: "", includePermissionButtons: false });
+  const [form, setForm] = useState(emptyForm);
   const [preview, setPreview] = useState<{ subject: string; html: string } | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [pending, setPending] = useState(false);
@@ -23,7 +41,7 @@ export function TemplateManager({ initialTemplates }: { initialTemplates: Templa
       const res = await fetch("/api/email-templates", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, sender: senderOf(form) }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -31,7 +49,7 @@ export function TemplateManager({ initialTemplates }: { initialTemplates: Templa
         return;
       }
       setTemplates((prev) => [data.template, ...prev]);
-      setForm({ name: "", subject: "", body: "", includePermissionButtons: false });
+      setForm(emptyForm);
       setPreview(null);
       setCreating(false);
     } finally {
@@ -50,6 +68,7 @@ export function TemplateManager({ initialTemplates }: { initialTemplates: Templa
           subject: form.subject,
           body: form.body,
           includePermission: form.includePermissionButtons,
+          sender: senderOf(form),
         }),
       });
       const data = await res.json();
@@ -111,23 +130,94 @@ export function TemplateManager({ initialTemplates }: { initialTemplates: Templa
               placeholder={"Hi {{firstName}},\n\n..."}
             />
           </label>
-          <label className="flex items-start gap-3 rounded-md bg-akani-page-bg p-3">
-            <input
-              type="checkbox"
-              checked={form.includePermissionButtons}
-              onChange={(e) => setForm({ ...form, includePermissionButtons: e.target.checked })}
-              className="mt-0.5 h-4 w-4 accent-akani-gold"
-            />
-            <span>
-              <span className="block text-sm font-medium text-akani-text-primary">
-                Ask permission to keep in touch
-              </span>
-              <span className="block text-sm text-akani-text-secondary">
-                Adds &ldquo;Yes, keep in touch&rdquo; and &ldquo;No, thanks&rdquo; buttons. A no is added to the
-                suppression list automatically.
-              </span>
-            </span>
+          <label className="block">
+            <span className="text-sm font-medium text-akani-text-primary">Send as</span>
+            <select
+              value={form.otherSender ? "other" : "akani"}
+              onChange={(e) => {
+                const otherSender = e.target.value === "other";
+                setForm({
+                  ...form,
+                  otherSender,
+                  includePermissionButtons: otherSender ? false : form.includePermissionButtons,
+                });
+                setPreview(null);
+              }}
+              className="input mt-1"
+            >
+              <option value="akani">Akani BEE Ratings (B-BBEE outreach)</option>
+              <option value="other">Another business (not about B-BBEE)</option>
+            </select>
           </label>
+
+          {form.otherSender ? (
+            <div className="space-y-4 rounded-md bg-akani-page-bg p-3">
+              <p className="text-sm text-akani-text-secondary">
+                No Akani logo or B-BBEE wording is added. The email is still sent from the same email address.
+              </p>
+              <label className="block">
+                <span className="text-sm font-medium text-akani-text-primary">Sender name</span>
+                <input
+                  value={form.senderName}
+                  onChange={(e) => setForm({ ...form, senderName: e.target.value })}
+                  required
+                  className="input mt-1"
+                  placeholder="Your business name"
+                />
+              </label>
+              <label className="block">
+                <span className="text-sm font-medium text-akani-text-primary">Sign-off</span>
+                <textarea
+                  value={form.signOff}
+                  onChange={(e) => setForm({ ...form, signOff: e.target.value })}
+                  required
+                  rows={2}
+                  className="input mt-1"
+                  placeholder={"Kind regards,\nYour name"}
+                />
+              </label>
+              <label className="block">
+                <span className="text-sm font-medium text-akani-text-primary">
+                  Why they are receiving this (shown in the footer)
+                </span>
+                <input
+                  value={form.footerReason}
+                  onChange={(e) => setForm({ ...form, footerReason: e.target.value })}
+                  required
+                  className="input mt-1"
+                  placeholder="e.g. You're receiving this because we've been in contact with {{companyName}} before."
+                />
+              </label>
+              <label className="block">
+                <span className="text-sm font-medium text-akani-text-primary">Reply-to email (optional)</span>
+                <input
+                  type="email"
+                  value={form.replyTo}
+                  onChange={(e) => setForm({ ...form, replyTo: e.target.value })}
+                  className="input mt-1"
+                  placeholder="Where replies should go"
+                />
+              </label>
+            </div>
+          ) : (
+            <label className="flex items-start gap-3 rounded-md bg-akani-page-bg p-3">
+              <input
+                type="checkbox"
+                checked={form.includePermissionButtons}
+                onChange={(e) => setForm({ ...form, includePermissionButtons: e.target.checked })}
+                className="mt-0.5 h-4 w-4 accent-akani-gold"
+              />
+              <span>
+                <span className="block text-sm font-medium text-akani-text-primary">
+                  Ask permission to keep in touch
+                </span>
+                <span className="block text-sm text-akani-text-secondary">
+                  Adds &ldquo;Yes, keep in touch&rdquo; and &ldquo;No, thanks&rdquo; buttons. A no is added to the
+                  suppression list automatically.
+                </span>
+              </span>
+            </label>
+          )}
 
           {preview && (
             <div className="space-y-2">
@@ -185,6 +275,11 @@ export function TemplateManager({ initialTemplates }: { initialTemplates: Templa
               <div>
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-akani-text-primary">
                   {t.name}
+                  {t.sender_name && (
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-akani-text-secondary">
+                      Sends as {t.sender_name}
+                    </span>
+                  )}
                   {t.include_permission_buttons && (
                     <span className="rounded-full bg-akani-warning-bg px-2 py-0.5 text-xs font-medium text-akani-warning">
                       Asks permission

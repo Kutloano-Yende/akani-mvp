@@ -15,23 +15,26 @@ export default async function UnsubscribePage({
   searchParams,
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ result?: string }>;
+  searchParams: Promise<{ result?: string; from?: string }>;
 }) {
   const { token } = await params;
-  const { result } = await searchParams;
+  const { result, from } = await searchParams;
   const valid = TOKEN_PATTERN.test(token);
+  // Emails sent as another business shouldn't land on an Akani-branded page.
+  const other = from === "other";
+  const keep = other ? "&from=other" : "";
 
   async function confirm() {
     "use server";
     const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
     if (!rateLimit(`unsubscribe:${ip}`, 30, 60_000).allowed) {
-      redirect(`/unsubscribe/${token}?result=busy`);
+      redirect(`/unsubscribe/${token}?result=busy${keep}`);
     }
     const ok = await unsubscribeByToken(token);
-    redirect(`/unsubscribe/${token}?result=${ok ? "done" : "failed"}`);
+    redirect(`/unsubscribe/${token}?result=${ok ? "done" : "failed"}${keep}`);
   }
 
-  let heading = "Unsubscribe from Akani emails";
+  let heading = other ? "Unsubscribe" : "Unsubscribe from Akani emails";
   let message = "Confirm below and we won't email this address again.";
   let showForm = valid;
 
@@ -51,9 +54,11 @@ export default async function UnsubscribePage({
   return (
     <main className="flex min-h-screen items-center justify-center bg-akani-page-bg px-4">
       <div className="w-full max-w-md rounded-xl border border-akani-card-border bg-white p-8 text-center shadow-sm">
-        <div className="mb-6 flex justify-center">
-          <BrandLogo />
-        </div>
+        {!other && (
+          <div className="mb-6 flex justify-center">
+            <BrandLogo />
+          </div>
+        )}
         <h1 className="text-lg font-semibold text-akani-text-primary">{heading}</h1>
         <p className="mt-2 text-sm text-akani-text-secondary">{message}</p>
         {showForm && (

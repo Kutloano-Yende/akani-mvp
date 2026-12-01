@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { parseSender } from "@/lib/email/sender";
 
 export async function GET() {
   const supabase = await createClient();
@@ -23,13 +24,16 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { name, subject, body, includePermissionButtons } = await request.json();
+  const { name, subject, body, includePermissionButtons, sender } = await request.json();
   if (!name?.trim() || !subject?.trim() || !body?.trim()) {
     return NextResponse.json(
       { error: "Name, subject, and body are all required" },
       { status: 400 },
     );
   }
+
+  const parsed = parseSender(sender, includePermissionButtons === true);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   const { data: template, error } = await supabase
     .from("email_templates")
@@ -39,6 +43,7 @@ export async function POST(request: Request) {
       body,
       include_permission_buttons: includePermissionButtons === true,
       created_by: user.id,
+      ...parsed.columns,
     })
     .select("*")
     .single();
